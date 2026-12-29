@@ -143,6 +143,17 @@
       </footer>
 
       <button
+        class="btn-bajar"
+        id="btn-bajar"
+        type="button"
+        onclick="bajarFinal()"
+        title="Bajar al final"
+        aria-label="Bajar al final"
+      >
+        ↓
+      </button>
+
+      <button
         class="btn-subir"
         id="btn-subir"
         type="button"
@@ -676,17 +687,36 @@
       };
 
       const btnSubir = document.getElementById("btn-subir");
-      const subirArriba = () => window.scrollTo({ top: 0, behavior: "smooth" });
+      const btnBajar = document.getElementById("btn-bajar");
 
-      window.addEventListener(
-        "scroll",
-        () => {
-          if (btnSubir) {
-            btnSubir.classList.toggle("visible", window.scrollY > 260);
-          }
-        },
-        { passive: true },
-      );
+      const subirArriba = () => window.scrollTo({ top: 0, behavior: "smooth" });
+      const bajarFinal = () =>
+        window.scrollTo({
+          top: document.documentElement.scrollHeight,
+          behavior: "smooth",
+        });
+
+      const actualizarBotonesScroll = () => {
+        const scrollY = window.scrollY;
+        const alturaVentana = window.innerHeight;
+        const alturaTotal = document.documentElement.scrollHeight;
+        const hayScroll = alturaTotal > alturaVentana + 120;
+
+        if (btnSubir) {
+          btnSubir.classList.toggle("visible", scrollY > 260);
+        }
+        if (btnBajar) {
+          const cercaDelFinal = scrollY + alturaVentana >= alturaTotal - 160;
+          btnBajar.classList.toggle("visible", hayScroll && !cercaDelFinal);
+        }
+      };
+
+      window.addEventListener("scroll", actualizarBotonesScroll, {
+        passive: true,
+      });
+      window.addEventListener("resize", actualizarBotonesScroll, {
+        passive: true,
+      });
 
       const selectorTema = document.getElementById("selectorTema");
       const temaGuardado = localStorage.getItem("sistema_tema_inv");
@@ -704,6 +734,7 @@
 
       render();
       fetchTasas();
+      actualizarBotonesScroll();
     </script>
   </body>
 </html>

@@ -449,6 +449,44 @@ input:checked + .deslizador::before {
   transform: translateX(22px);
   background-color: var(--acento-texto);
 }
+.btn-bajar {
+  position: fixed;
+  right: 22px;
+  bottom: 74px;
+  z-index: 999;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  border: 1px solid var(--borde);
+  background-color: var(--tarjeta-bg);
+  color: var(--texto);
+  font-weight: 900;
+  font-size: 1rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(10px);
+  transition:
+    opacity 0.22s ease,
+    transform 0.22s ease,
+    visibility 0.22s ease,
+    background-color 0.2s ease,
+    color 0.2s ease,
+    border-color 0.2s ease;
+}
+.btn-bajar.visible {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+.btn-bajar:hover {
+  background-color: var(--acento);
+  color: var(--acento-texto);
+  border-color: var(--acento);
+}
 .btn-subir {
   position: fixed;
   right: 22px;
@@ -575,6 +613,12 @@ input:checked + .deslizador::before {
   }
   .btn-add {
     width: 100%;
+  }
+  .btn-bajar {
+    right: 16px;
+    bottom: 66px;
+    width: 42px;
+    height: 42px;
   }
   .btn-subir {
     right: 16px;

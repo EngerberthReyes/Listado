@@ -143,6 +143,17 @@
       </footer>
 
       <button
+        class="btn-bajar"
+        id="btn-bajar"
+        type="button"
+        onclick="bajarFinal()"
+        title="Bajar al final"
+        aria-label="Bajar al final"
+      >
+        ↓
+      </button>
+
+      <button
         class="btn-subir"
         id="btn-subir"
         type="button"
@@ -164,6 +175,7 @@
         "Media-Baja",
         "Baja",
       ];
+
       let tasas = {
         db: 0,
         db_f: "Cargando...",
@@ -175,26 +187,30 @@
         ep_f: "Cargando...",
       };
 
-      const parsePrecio = (e) => {
-        if ("number" == typeof e)
-          return Number.isFinite(e) ? Math.max(0, e) : 0;
-        e = String(e ?? "")
+      const parsePrecio = (valor) => {
+        if (typeof valor === "number") {
+          return Number.isFinite(valor) ? Math.max(0, valor) : 0;
+        }
+        const limpio = String(valor ?? "")
           .replace(/[^0-9,.-]/g, "")
           .replace(",", ".");
-        e = parseFloat(e);
-        return Number.isFinite(e) ? Math.max(0, e) : 0;
+        const numero = parseFloat(limpio);
+        return Number.isFinite(numero) ? Math.max(0, numero) : 0;
       };
 
-      const f = (e) => {
-        const a = Number.isFinite(e) ? e : 0;
-        return a.toLocaleString("es-VE", {
+      const f = (numero) => {
+        const valido = Number.isFinite(numero) ? numero : 0;
+        return valido.toLocaleString("es-VE", {
           minimumFractionDigits: 2,
           maximumFractionDigits: 2,
         });
       };
 
-      const safesection = (e, a) =>
-        0 < a && Number.isFinite(e / a) ? e / a : 0;
+      const safesection = (dividendo, divisor) => {
+        return divisor > 0 && Number.isFinite(dividendo / divisor)
+          ? dividendo / divisor
+          : 0;
+      };
 
       let inventario =
         JSON.parse(localStorage.getItem("sistema_inv_prod")) || [];
@@ -205,84 +221,110 @@
       Sortable.create(lista, {
         animation: 150,
         handle: ".drag-handle",
-        onEnd: (e) => {
+        onEnd: (evento) => {
           if (
-            void 0 !== e.oldIndex &&
-            void 0 !== e.newIndex &&
-            e.oldIndex !== e.newIndex
+            evento.oldIndex !== undefined &&
+            evento.newIndex !== undefined &&
+            evento.oldIndex !== evento.newIndex
           ) {
-            const [movido] = inventario.splice(e.oldIndex, 1);
-            inventario.splice(e.newIndex, 0, movido);
-            guardar(!1);
-            Array.from(lista.querySelectorAll("tr")).forEach((fila, idx) => {
-              const idxEl = fila.querySelector(".fila-idx");
-              if (idxEl)
-                idxEl.textContent = (idx + 1).toString().padStart(2, "0");
+            const [elementoMovido] = inventario.splice(evento.oldIndex, 1);
+            inventario.splice(evento.newIndex, 0, elementoMovido);
+            guardar(false);
+
+            Array.from(lista.querySelectorAll("tr")).forEach((fila, indice) => {
+              const etiquetaIdx = fila.querySelector(".fila-idx");
+              if (etiquetaIdx) {
+                etiquetaIdx.textContent = (indice + 1)
+                  .toString()
+                  .padStart(2, "0");
+              }
             });
           }
         },
       });
 
       const fetchTasas = async () => {
-        const btn = document.getElementById("btnRefrescar");
-        if (btn) btn.disabled = !0;
+        const botonRefrescar = document.getElementById("btnRefrescar");
+        if (botonRefrescar) {
+          botonRefrescar.disabled = true;
+        }
+
         try {
           const [resDolares, resEuros] = await Promise.all([
             fetch("https://ve.dolarapi.com/v1/dolares"),
             fetch("https://ve.dolarapi.com/v1/euros"),
           ]);
-          if (!resDolares.ok || !resEuros.ok)
+
+          if (!resDolares.ok || !resEuros.ok) {
             throw new Error("Respuesta HTTP inválida");
-          const dolares = await resDolares.json();
-          const euros = await resEuros.json();
+          }
 
-          const db = dolares.find((x) => "oficial" === x.fuente);
-          const dp = dolares.find((x) => "paralelo" === x.fuente);
-          const eb = euros.find((x) => "oficial" === x.fuente);
-          const ep = euros.find((x) => "paralelo" === x.fuente);
+          const datosDolares = await resDolares.json();
+          const datosEuros = await resEuros.json();
 
-          if (db && 0 < parsePrecio(db.promedio)) {
-            tasas.db = parsePrecio(db.promedio);
-            tasas.db_f = db.fechaActualizacion
-              ? new Date(db.fechaActualizacion).toLocaleString("es-VE")
+          const dolarBcv = datosDolares.find(
+            (item) => item.fuente === "oficial",
+          );
+          const dolarParalelo = datosDolares.find(
+            (item) => item.fuente === "paralelo",
+          );
+          const euroBcv = datosEuros.find((item) => item.fuente === "oficial");
+          const euroParalelo = datosEuros.find(
+            (item) => item.fuente === "paralelo",
+          );
+
+          if (dolarBcv && parsePrecio(dolarBcv.promedio) > 0) {
+            tasas.db = parsePrecio(dolarBcv.promedio);
+            tasas.db_f = dolarBcv.fechaActualizacion
+              ? new Date(dolarBcv.fechaActualizacion).toLocaleString("es-VE")
               : "Actualizado";
           }
-          if (dp && 0 < parsePrecio(dp.promedio)) {
-            tasas.dp = parsePrecio(dp.promedio);
-            tasas.dp_f = dp.fechaActualizacion
-              ? new Date(dp.fechaActualizacion).toLocaleString("es-VE")
+
+          if (dolarParalelo && parsePrecio(dolarParalelo.promedio) > 0) {
+            tasas.dp = parsePrecio(dolarParalelo.promedio);
+            tasas.dp_f = dolarParalelo.fechaActualizacion
+              ? new Date(dolarParalelo.fechaActualizacion).toLocaleString(
+                  "es-VE",
+                )
               : "Actualizado";
           }
-          if (eb && 0 < parsePrecio(eb.promedio)) {
-            tasas.eb = parsePrecio(eb.promedio);
-            tasas.eb_f = eb.fechaActualizacion
-              ? new Date(eb.fechaActualizacion).toLocaleString("es-VE")
+
+          if (euroBcv && parsePrecio(euroBcv.promedio) > 0) {
+            tasas.eb = parsePrecio(euroBcv.promedio);
+            tasas.eb_f = euroBcv.fechaActualizacion
+              ? new Date(euroBcv.fechaActualizacion).toLocaleString("es-VE")
               : "Actualizado";
           }
-          if (ep && 0 < parsePrecio(ep.promedio)) {
-            tasas.ep = parsePrecio(ep.promedio);
-            tasas.ep_f = ep.fechaActualizacion
-              ? new Date(ep.fechaActualizacion).toLocaleString("es-VE")
+
+          if (euroParalelo && parsePrecio(euroParalelo.promedio) > 0) {
+            tasas.ep = parsePrecio(euroParalelo.promedio);
+            tasas.ep_f = euroParalelo.fechaActualizacion
+              ? new Date(euroParalelo.fechaActualizacion).toLocaleString(
+                  "es-VE",
+                )
               : "Actualizado";
           }
+
           render();
-        } catch (err) {
-          console.error("Error al consultar APIs de tasas:", err);
-          const msg = "Sin conexión / error";
-          if (!tasas.db) tasas.db_f = msg;
-          if (!tasas.eb) tasas.eb_f = msg;
-          if (!tasas.dp) tasas.dp_f = msg;
-          if (!tasas.ep) tasas.ep_f = msg;
+        } catch (error) {
+          console.error("Error al consultar APIs de tasas:", error);
+          const mensajeError = "Sin conexión / error";
+          if (!tasas.db) tasas.db_f = mensajeError;
+          if (!tasas.eb) tasas.eb_f = mensajeError;
+          if (!tasas.dp) tasas.dp_f = mensajeError;
+          if (!tasas.ep) tasas.ep_f = mensajeError;
           render();
         } finally {
-          if (btn) btn.disabled = !1;
+          if (botonRefrescar) {
+            botonRefrescar.disabled = false;
+          }
         }
       };
 
-      const handleEnterBlur = (e) => {
-        if ("Enter" === e.key) {
-          e.preventDefault();
-          e.target.blur();
+      const handleEnterBlur = (evento) => {
+        if (evento.key === "Enter") {
+          evento.preventDefault();
+          evento.target.blur();
         }
       };
 
@@ -299,6 +341,7 @@
         document.getElementById("t-ep").innerText = tasas.ep
           ? `Bs. ${f(tasas.ep)}`
           : "---";
+
         document.getElementById("f-db").innerText = tasas.db_f;
         document.getElementById("f-eb").innerText = tasas.eb_f;
         document.getElementById("f-dp").innerText = tasas.dp_f;
@@ -307,93 +350,107 @@
         lista.replaceChildren();
         let sumaUSD = 0;
 
-        inventario.forEach((item, idx) => {
+        inventario.forEach((item, indice) => {
           const precio = parsePrecio(item.precio);
           sumaUSD += precio;
 
-          const tr = document.createElement("tr");
+          const fila = document.createElement("tr");
 
-          const tdOrden = document.createElement("td");
-          tdOrden.setAttribute("data-label", "Orden");
-          const ordenWrap = document.createElement("span");
-          ordenWrap.className = "orden-celda";
-          const idxSpan = document.createElement("span");
-          idxSpan.className = "fila-idx";
-          idxSpan.textContent = (idx + 1).toString().padStart(2, "0");
-          const dragSpan = document.createElement("span");
-          dragSpan.className = "drag-handle";
-          dragSpan.title = "Arrastrar para reordenar";
-          dragSpan.textContent = "⠿";
-          ordenWrap.append(idxSpan, dragSpan);
-          tdOrden.appendChild(ordenWrap);
+          const celdaOrden = document.createElement("td");
+          celdaOrden.setAttribute("data-label", "Orden");
 
-          const tdNombre = document.createElement("td");
-          tdNombre.setAttribute("data-label", "Producto");
-          tdNombre.contentEditable = "true";
-          tdNombre.textContent = item.nombre ?? "";
-          tdNombre.addEventListener("keydown", handleEnterBlur);
-          tdNombre.addEventListener("blur", () =>
-            edit(idx, "nombre", tdNombre.innerText),
+          const contenedorOrden = document.createElement("span");
+          contenedorOrden.className = "orden-celda";
+
+          const spanIndice = document.createElement("span");
+          spanIndice.className = "fila-idx";
+          spanIndice.textContent = (indice + 1).toString().padStart(2, "0");
+
+          const spanArrastre = document.createElement("span");
+          spanArrastre.className = "drag-handle";
+          spanArrastre.title = "Arrastrar para reordenar";
+          spanArrastre.textContent = "⠿";
+
+          contenedorOrden.append(spanIndice, spanArrastre);
+          celdaOrden.appendChild(contenedorOrden);
+
+          const celdaProducto = document.createElement("td");
+          celdaProducto.setAttribute("data-label", "Producto");
+          celdaProducto.contentEditable = "true";
+          celdaProducto.textContent = item.nombre ?? "";
+          celdaProducto.addEventListener("keydown", handleEnterBlur);
+          celdaProducto.addEventListener("blur", () =>
+            edit(indice, "nombre", celdaProducto.innerText),
           );
 
-          const tdPrecio = document.createElement("td");
-          tdPrecio.setAttribute("data-label", "USD ($)");
-          tdPrecio.className = "precio-celda";
-          tdPrecio.append("$");
-          const precioEditable = document.createElement("span");
-          precioEditable.contentEditable = "true";
-          precioEditable.textContent = precio.toFixed(2);
-          precioEditable.addEventListener("keydown", handleEnterBlur);
-          precioEditable.addEventListener("blur", () =>
-            edit(idx, "precio", precioEditable.innerText, precioEditable),
+          const celdaPrecio = document.createElement("td");
+          celdaPrecio.setAttribute("data-label", "USD ($)");
+          celdaPrecio.className = "precio-celda";
+          celdaPrecio.append("$");
+
+          const spanPrecioEditable = document.createElement("span");
+          spanPrecioEditable.contentEditable = "true";
+          spanPrecioEditable.textContent = precio.toFixed(2);
+          spanPrecioEditable.addEventListener("keydown", handleEnterBlur);
+          spanPrecioEditable.addEventListener("blur", () =>
+            edit(
+              indice,
+              "precio",
+              spanPrecioEditable.innerText,
+              spanPrecioEditable,
+            ),
           );
-          tdPrecio.appendChild(precioEditable);
+          celdaPrecio.appendChild(spanPrecioEditable);
 
-          const tdBcv = document.createElement("td");
-          tdBcv.setAttribute("data-label", "Bs. (BCV)");
-          tdBcv.textContent = f(precio * tasas.db);
+          const celdaBcv = document.createElement("td");
+          celdaBcv.setAttribute("data-label", "Bs. (BCV)");
+          celdaBcv.textContent = f(precio * tasas.db);
 
-          const tdPar = document.createElement("td");
-          tdPar.setAttribute("data-label", "Bs. (Paralelo)");
-          tdPar.textContent = f(precio * tasas.dp);
+          const celdaParalelo = document.createElement("td");
+          celdaParalelo.setAttribute("data-label", "Bs. (Paralelo)");
+          celdaParalelo.textContent = f(precio * tasas.dp);
 
-          const tdPrio = document.createElement("td");
-          tdPrio.setAttribute("data-label", "Prioridad");
-          const selectPrio = document.createElement("select");
-          selectPrio.className = "etiqueta";
-          PRIORIDADES.forEach((p) => {
-            const opt = document.createElement("option");
-            opt.value = p;
-            opt.textContent = p;
-            if (item.prioridad === p) opt.selected = !0;
-            selectPrio.appendChild(opt);
+          const celdaPrioridad = document.createElement("td");
+          celdaPrioridad.setAttribute("data-label", "Prioridad");
+
+          const selectorPrioridad = document.createElement("select");
+          selectorPrioridad.className = "etiqueta";
+          PRIORIDADES.forEach((prioridad) => {
+            const opcion = document.createElement("option");
+            opcion.value = prioridad;
+            opcion.textContent = prioridad;
+            if (item.prioridad === prioridad) {
+              opcion.selected = true;
+            }
+            selectorPrioridad.appendChild(opcion);
           });
-          selectPrio.addEventListener("change", () =>
-            edit(idx, "prioridad", selectPrio.value),
+          selectorPrioridad.addEventListener("change", () =>
+            edit(indice, "prioridad", selectorPrioridad.value),
           );
-          tdPrio.appendChild(selectPrio);
+          celdaPrioridad.appendChild(selectorPrioridad);
 
-          const tdAccion = document.createElement("td");
-          tdAccion.setAttribute("data-label", "Acción");
-          tdAccion.className = "accion-celda";
-          const btnBorrar = document.createElement("button");
-          btnBorrar.type = "button";
-          btnBorrar.className = "btn btn-borrar-fila";
-          btnBorrar.title = "Mover a papelera";
-          btnBorrar.textContent = "✕";
-          btnBorrar.addEventListener("click", () => borrar(idx));
-          tdAccion.appendChild(btnBorrar);
+          const celdaAccion = document.createElement("td");
+          celdaAccion.setAttribute("data-label", "Acción");
+          celdaAccion.className = "accion-celda";
 
-          tr.append(
-            tdOrden,
-            tdNombre,
-            tdPrecio,
-            tdBcv,
-            tdPar,
-            tdPrio,
-            tdAccion,
+          const botonBorrar = document.createElement("button");
+          botonBorrar.type = "button";
+          botonBorrar.className = "btn btn-borrar-fila";
+          botonBorrar.title = "Mover a papelera";
+          botonBorrar.textContent = "✕";
+          botonBorrar.addEventListener("click", () => borrar(indice));
+          celdaAccion.appendChild(botonBorrar);
+
+          fila.append(
+            celdaOrden,
+            celdaProducto,
+            celdaPrecio,
+            celdaBcv,
+            celdaParalelo,
+            celdaPrioridad,
+            celdaAccion,
           );
-          lista.appendChild(tr);
+          lista.appendChild(fila);
         });
 
         actualizarTotales(sumaUSD);
@@ -402,102 +459,110 @@
 
       const actualizarTotales = (totalUsd) => {
         const totalBcv = totalUsd * tasas.db;
-        const totalPar = totalUsd * tasas.dp;
-        const totalEurBcv = safesection(totalBcv, tasas.eb);
-        const totalEurPar = safesection(totalPar, tasas.ep);
+        const totalParalelo = totalUsd * tasas.dp;
+        const totalEuroBcv = safesection(totalBcv, tasas.eb);
+        const totalEuroParalelo = safesection(totalParalelo, tasas.ep);
 
         document.getElementById("contenedor-totales").innerHTML = `
-        <section class="total-card-v2">
-          <section class="total-header">Total Dólar BCV</section>
-          <section class="total-row">
-            <span class="val-principal">$${f(totalUsd)}</span>
-            <span class="tasa-bcv">Bs. ${f(totalBcv)}</span>
+          <section class="total-card-v2">
+            <section class="total-header">Total Dólar BCV</section>
+            <section class="total-row">
+              <span class="val-principal">$${f(totalUsd)}</span>
+              <span class="tasa-bcv">Bs. ${f(totalBcv)}</span>
+            </section>
           </section>
-        </section>
-        <section class="total-card-v2">
-          <section class="total-header">Total Dólar Paralelo</section>
-          <section class="total-row">
-            <span class="val-principal">$${f(totalUsd)}</span>
-            <span class="tasa-paralelo">Bs. ${f(totalPar)}</span>
+          <section class="total-card-v2">
+            <section class="total-header">Total Dólar Paralelo</section>
+            <section class="total-row">
+              <span class="val-principal">$${f(totalUsd)}</span>
+              <span class="tasa-paralelo">Bs. ${f(totalParalelo)}</span>
+            </section>
           </section>
-        </section>
-        <section class="total-card-v2">
-          <section class="total-header">Total Euro BCV</section>
-          <section class="total-row">
-            <span class="val-principal">${f(totalEurBcv)} €</span>
-            <span class="tasa-euro">Bs. ${f(totalBcv)}</span>
+          <section class="total-card-v2">
+            <section class="total-header">Total Euro BCV</section>
+            <section class="total-row">
+              <span class="val-principal">${f(totalEuroBcv)} €</span>
+              <span class="tasa-euro">Bs. ${f(totalBcv)}</span>
+            </section>
           </section>
-        </section>
-        <section class="total-card-v2">
-          <section class="total-header">Total Euro Paralelo</section>
-          <section class="total-row">
-            <span class="val-principal">${f(totalEurPar)} €</span>
-            <span class="tasa-euro-paralelo">Bs. ${f(totalPar)}</span>
+          <section class="total-card-v2">
+            <section class="total-header">Total Euro Paralelo</section>
+            <section class="total-row">
+              <span class="val-principal">${f(totalEuroParalelo)} €</span>
+              <span class="tasa-euro-paralelo">Bs. ${f(totalParalelo)}</span>
+            </section>
           </section>
-        </section>
-      `;
+        `;
       };
 
       const renderPapelera = () => {
-        const tbodyPap = document.getElementById("lista-papelera");
-        tbodyPap.replaceChildren();
+        const cuerpoPapelera = document.getElementById("lista-papelera");
+        cuerpoPapelera.replaceChildren();
         document.getElementById("seccion-papelera").style.display =
-          papelera.length ? "block" : "none";
+          papelera.length > 0 ? "block" : "none";
 
-        papelera.forEach((entry, idx) => {
-          const tr = document.createElement("tr");
+        papelera.forEach((registro, indice) => {
+          const fila = document.createElement("tr");
 
-          const tdInfo = document.createElement("td");
-          const sEl = document.createElement("s");
-          sEl.textContent = entry.item?.nombre ?? "";
-          const smallEl = document.createElement("small");
-          smallEl.textContent = ` ($${f(parsePrecio(entry.item?.precio))})`;
-          tdInfo.append(sEl, smallEl);
+          const celdaInfo = document.createElement("td");
+          const tachado = document.createElement("s");
+          tachado.textContent = registro.item?.nombre ?? "";
 
-          const tdAcc = document.createElement("td");
-          tdAcc.className = "papelera-acciones";
+          const precioPequeno = document.createElement("small");
+          precioPequeno.textContent = ` ($${f(parsePrecio(registro.item?.precio))})`;
+          celdaInfo.append(tachado, precioPequeno);
 
-          const btnOrig = document.createElement("button");
-          btnOrig.type = "button";
-          btnOrig.className = "btn";
-          btnOrig.textContent = "Original";
-          btnOrig.addEventListener("click", () => restaurar(idx, "orig"));
+          const celdaAcciones = document.createElement("td");
+          celdaAcciones.className = "papelera-acciones";
 
-          const btnFin = document.createElement("button");
-          btnFin.type = "button";
-          btnFin.className = "btn";
-          btnFin.textContent = "Final";
-          btnFin.addEventListener("click", () => restaurar(idx, "fin"));
+          const botonOriginal = document.createElement("button");
+          botonOriginal.type = "button";
+          botonOriginal.className = "btn";
+          botonOriginal.textContent = "Original";
+          botonOriginal.addEventListener("click", () =>
+            restaurar(indice, "orig"),
+          );
 
-          const btnDel = document.createElement("button");
-          btnDel.type = "button";
-          btnDel.className = "btn";
-          btnDel.title = "Eliminar permanentemente";
-          btnDel.textContent = "Borrar";
-          btnDel.addEventListener("click", () => eliminarDefinitivo(idx));
+          const botonFinal = document.createElement("button");
+          botonFinal.type = "button";
+          botonFinal.className = "btn";
+          botonFinal.textContent = "Final";
+          botonFinal.addEventListener("click", () => restaurar(indice, "fin"));
 
-          tdAcc.append(btnOrig, btnFin, btnDel);
-          tr.append(tdInfo, tdAcc);
-          tbodyPap.appendChild(tr);
+          const botonEliminar = document.createElement("button");
+          botonEliminar.type = "button";
+          botonEliminar.className = "btn";
+          botonEliminar.title = "Eliminar permanentemente";
+          botonEliminar.textContent = "Borrar";
+          botonEliminar.addEventListener("click", () =>
+            eliminarDefinitivo(indice),
+          );
+
+          celdaAcciones.append(botonOriginal, botonFinal, botonEliminar);
+          fila.append(celdaInfo, celdaAcciones);
+          cuerpoPapelera.appendChild(fila);
         });
       };
 
-      const guardar = (shouldRender = !0) => {
+      const guardar = (debeRenderizar = true) => {
         localStorage.setItem("sistema_inv_prod", JSON.stringify(inventario));
         localStorage.setItem("sistema_pap_prod", JSON.stringify(papelera));
-        if (shouldRender) render();
+        if (debeRenderizar) {
+          render();
+        }
       };
 
       const agregar = () => {
         const inputNombre = document.getElementById("in-nombre");
         const inputPrecio = document.getElementById("in-precio");
-        const selectPrio = document.getElementById("in-prioridad");
-        const nombre = inputNombre.value.trim();
-        if (nombre) {
+        const selectPrioridad = document.getElementById("in-prioridad");
+        const nombreLimpio = inputNombre.value.trim();
+
+        if (nombreLimpio) {
           inventario.push({
-            nombre,
+            nombre: nombreLimpio,
             precio: parsePrecio(inputPrecio.value),
-            prioridad: selectPrio.value,
+            prioridad: selectPrioridad.value,
           });
           inputNombre.value = "";
           inputPrecio.value = "";
@@ -506,57 +571,62 @@
         }
       };
 
-      const edit = (idx, campo, valor, elRef = null) => {
-        const i = parseInt(idx, 10);
-        if (!inventario[i]) return;
-        if ("nombre" === campo) {
-          const limpio = String(valor).trim();
-          if (limpio) {
-            inventario[i].nombre = limpio;
-            guardar(!1);
+      const edit = (indice, campo, valor, elementoRef = null) => {
+        const idx = parseInt(indice, 10);
+        if (!inventario[idx]) return;
+
+        if (campo === "nombre") {
+          const nombreLimpio = String(valor).trim();
+          if (nombreLimpio) {
+            inventario[idx].nombre = nombreLimpio;
+            guardar(false);
           } else {
             render();
           }
-        } else if ("precio" === campo) {
-          const num = parsePrecio(valor);
-          inventario[i].precio = num;
-          if (elRef) elRef.innerText = num.toFixed(2);
-          guardar(!0);
-        } else if ("prioridad" === campo) {
-          inventario[i].prioridad = valor;
-          guardar(!1);
+        } else if (campo === "precio") {
+          const precioParseado = parsePrecio(valor);
+          inventario[idx].precio = precioParseado;
+          if (elementoRef) {
+            elementoRef.innerText = precioParseado.toFixed(2);
+          }
+          guardar(true);
+        } else if (campo === "prioridad") {
+          inventario[idx].prioridad = valor;
+          guardar(false);
         }
       };
 
-      const borrar = (idx) => {
-        const i = parseInt(idx, 10);
-        if (inventario[i]) {
-          papelera.push({ item: inventario[i], pos: i });
-          inventario.splice(i, 1);
+      const borrar = (indice) => {
+        const idx = parseInt(indice, 10);
+        if (inventario[idx]) {
+          papelera.push({ item: inventario[idx], pos: idx });
+          inventario.splice(idx, 1);
           guardar();
         }
       };
 
-      const restaurar = (idx, modo) => {
-        const entry = papelera[idx];
-        if (!entry) return;
-        if ("orig" === modo) {
-          const pos = Math.min(
-            entry.pos ?? inventario.length,
+      const restaurar = (indice, modo) => {
+        const registro = papelera[indice];
+        if (!registro) return;
+
+        if (modo === "orig") {
+          const posicion = Math.min(
+            registro.pos ?? inventario.length,
             inventario.length,
           );
-          inventario.splice(pos, 0, entry.item);
+          inventario.splice(posicion, 0, registro.item);
         } else {
-          inventario.push(entry.item);
+          inventario.push(registro.item);
         }
-        papelera.splice(idx, 1);
+
+        papelera.splice(indice, 1);
         guardar();
       };
 
-      const eliminarDefinitivo = (idx) => {
-        if (void 0 !== papelera[idx]) {
-          papelera.splice(idx, 1);
-          guardar(!1);
+      const eliminarDefinitivo = (indice) => {
+        if (papelera[indice] !== undefined) {
+          papelera.splice(indice, 1);
+          guardar(false);
           renderPapelera();
         }
       };
@@ -567,36 +637,60 @@
           confirm("¿Vaciar toda la papelera de reciclaje?")
         ) {
           papelera = [];
-          guardar(!1);
+          guardar(false);
           renderPapelera();
         }
       };
 
       const btnSubir = document.getElementById("btn-subir");
+      const btnBajar = document.getElementById("btn-bajar");
+
       const subirArriba = () => window.scrollTo({ top: 0, behavior: "smooth" });
-      window.addEventListener(
-        "scroll",
-        () => {
-          if (btnSubir)
-            btnSubir.classList.toggle("visible", window.scrollY > 260);
-        },
-        { passive: !0 },
-      );
+      const bajarFinal = () =>
+        window.scrollTo({
+          top: document.documentElement.scrollHeight,
+          behavior: "smooth",
+        });
+
+      const actualizarBotonesScroll = () => {
+        const scrollY = window.scrollY;
+        const alturaVentana = window.innerHeight;
+        const alturaTotal = document.documentElement.scrollHeight;
+        const hayScroll = alturaTotal > alturaVentana + 120;
+
+        if (btnSubir) {
+          btnSubir.classList.toggle("visible", scrollY > 260);
+        }
+        if (btnBajar) {
+          const cercaDelFinal = scrollY + alturaVentana >= alturaTotal - 160;
+          btnBajar.classList.toggle("visible", hayScroll && !cercaDelFinal);
+        }
+      };
+
+      window.addEventListener("scroll", actualizarBotonesScroll, {
+        passive: true,
+      });
+      window.addEventListener("resize", actualizarBotonesScroll, {
+        passive: true,
+      });
 
       const selectorTema = document.getElementById("selectorTema");
       const temaGuardado = localStorage.getItem("sistema_tema_inv");
-      if ("claro" === temaGuardado || "oscuro" === temaGuardado) {
+
+      if (temaGuardado === "claro" || temaGuardado === "oscuro") {
         document.body.setAttribute("data-tema", temaGuardado);
-        selectorTema.checked = "oscuro" === temaGuardado;
+        selectorTema.checked = temaGuardado === "oscuro";
       }
-      selectorTema.onchange = (e) => {
-        const tema = e.target.checked ? "oscuro" : "claro";
-        document.body.setAttribute("data-tema", tema);
-        localStorage.setItem("sistema_tema_inv", tema);
+
+      selectorTema.onchange = (evento) => {
+        const nuevoTema = evento.target.checked ? "oscuro" : "claro";
+        document.body.setAttribute("data-tema", nuevoTema);
+        localStorage.setItem("sistema_tema_inv", nuevoTema);
       };
 
       render();
       fetchTasas();
+      actualizarBotonesScroll();
     </script>
   </body>
 </html>
