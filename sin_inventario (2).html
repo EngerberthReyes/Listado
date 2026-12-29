@@ -1,56 +1,602 @@
-<!doctype html><html lang=es><meta charset=UTF-8><meta content="width=device-width,initial-scale=1,interactive-widget=resizes-content" name=viewport><title>Inventario</title><meta content=Inventario name=title><meta content="Un Listado / Inventario" name=description><meta content=https://engerberthreyes.github.io/Listado/Pergamino.png name=image><meta content=website property=og:type><meta content=Inventario property=og:title><meta content="Un Listado / Inventario" property=og:description><meta content=https://engerberthreyes.github.io/Listado/Pergamino.png property=og:image><meta content=summary_large_image name=twitter:card><meta content=Inventario name=twitter:title><meta content="Un Listado / Inventario" name=twitter:description><meta content=https://engerberthreyes.github.io/Listado/Pergamino.png name=twitter:image><link href=Pergamino.png rel="shortcut icon" type=image/png><link href=estilos.min.css rel=stylesheet><body data-tema=oscuro><section class=contenedor><header><h1 class=titulo-principal>Inventario Sin Inventario</h1><section class=controles-header><a class=enlace-contenido href=https://engerberthreyes.github.io/Listado/>Ir a Inventario Con Items →</a> <button class=btn type=button onclick=fetchTasas() id=btnRefrescar title="Actualizar tasas de cambio">↻ Tasas</button> <label class=switch title="Cambiar tema"><input id=selectorTema type=checkbox checked> <span class=deslizador></span></label></section></header><section class=panel-tasas aria-live=polite><section class=tasa-card><span class=tasa-label>Dólar BCV</span> <span class="tasa-monto tasa-bcv" id=t-db>---</span><section class="tasa-label moneda-fecha" id=f-db></section></section><section class=tasa-card><span class=tasa-label>Euro BCV</span> <span class="tasa-monto tasa-euro" id=t-eb>---</span><section class="tasa-label moneda-fecha" id=f-eb></section></section><section class=tasa-card><span class=tasa-label>Dólar Paralelo</span> <span class="tasa-monto tasa-paralelo" id=t-dp>---</span><section class="tasa-label moneda-fecha" id=f-dp></section></section><section class=tasa-card><span class=tasa-label>Euro Paralelo</span> <span class="tasa-monto tasa-euro-paralelo" id=t-ep>---</span><section class="tasa-label moneda-fecha" id=f-ep></section></section></section><form class=grupo-entrada onsubmit=event.preventDefault(),agregar()><input id=in-nombre placeholder="Concepto / Producto" required> <input id=in-precio placeholder="Precio USD" min=0 step=0.01 type=number> <select id=in-prioridad><option value="Muy Alta" selected>Muy Alta<option value=Alta>Alta<option value=Media-Alta>Media-Alta<option value=Media>Media<option value=Media-Baja>Media-Baja<option value=Baja>Baja</select> <button class="btn btn-add" type=submit>Añadir Item</button></form><section class=tarjeta-tabla><table><thead><tr><th class=col-orden>#<th>Producto<th>USD ($)<th>Bs. (BCV)<th>Bs. (Paralelo)<th>Prioridad<th class=col-accion-th>Acción<tbody id=lista-inventario></table></section><section class=totales-container id=contenedor-totales></section><footer class=seccion-papelera id=seccion-papelera><section class=papelera-cabecera><h3 class=papelera-titulo>Papelera de Reciclaje</h3><button class="btn btn-vaciar-papelera" type=button onclick=vaciarPapelera()>Vaciar papelera</button></section><section class=tarjeta-tabla><table><tbody id=lista-papelera></table></section></footer></section><script src=Sortable.min.js></script><script>const PRIORIDADES=["Muy Alta","Alta","Media-Alta","Media","Media-Baja","Baja"];let tasas={db:0,db_f:"Cargando...",eb:0,eb_f:"Cargando...",dp:0,dp_f:"Cargando...",ep:0,ep_f:"Cargando..."};const escaparHTML=(e="")=>String(e).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;"),parsePrecio=e=>{if("number"==typeof e)return Number.isFinite(e)?Math.max(0,e):0;e=String(e??"").replace(/[^0-9,.-]/g,"").replace(",","."),e=parseFloat(e);return Number.isFinite(e)?Math.max(0,e):0},f=e=>{const a=Number.isFinite(e)?e:0;return a.toLocaleString("es-VE",{minimumFractionDigits:2,maximumFractionDigits:2})},safesection=(e,a)=>0<a&&Number.isFinite(e/a)?e/a:0;let inventario=JSON.parse(localStorage.getItem("sistema_inv_prod"))||[],papelera=JSON.parse(localStorage.getItem("sistema_pap_prod"))||[];const lista=document.getElementById("lista-inventario");Sortable.create(lista,{animation:150,handle:".drag-handle",onEnd:e=>{var a;void 0!==e.oldIndex&&void 0!==e.newIndex&&e.oldIndex!==e.newIndex&&([a]=inventario.splice(e.oldIndex,1),inventario.splice(e.newIndex,0,a),guardar(!1),Array.from(lista.querySelectorAll("tr")).forEach((e,a)=>{const t=e.querySelector(".fila-idx");t&&(t.textContent=(a+1).toString().padStart(2,"0"))}))}});const fetchTasas=async()=>{const e=document.getElementById("btnRefrescar");e&&(e.disabled=!0);try{const[o,i]=await Promise.all([fetch("https://ve.dolarapi.com/v1/dolares"),fetch("https://ve.dolarapi.com/v1/euros")]);if(!o.ok||!i.ok)throw new Error("Respuesta HTTP inválida");const l=await o.json(),c=await i.json();var a=l.find(e=>"oficial"===e.fuente),t=l.find(e=>"paralelo"===e.fuente),r=c.find(e=>"oficial"===e.fuente),n=c.find(e=>"paralelo"===e.fuente);a&&0<parsePrecio(a.promedio)&&(tasas.db=parsePrecio(a.promedio),tasas.db_f=a.fechaActualizacion?new Date(a.fechaActualizacion).toLocaleString("es-VE"):"Actualizado"),t&&0<parsePrecio(t.promedio)&&(tasas.dp=parsePrecio(t.promedio),tasas.dp_f=t.fechaActualizacion?new Date(t.fechaActualizacion).toLocaleString("es-VE"):"Actualizado"),r&&0<parsePrecio(r.promedio)&&(tasas.eb=parsePrecio(r.promedio),tasas.eb_f=r.fechaActualizacion?new Date(r.fechaActualizacion).toLocaleString("es-VE"):"Actualizado"),n&&0<parsePrecio(n.promedio)&&(tasas.ep=parsePrecio(n.promedio),tasas.ep_f=n.fechaActualizacion?new Date(n.fechaActualizacion).toLocaleString("es-VE"):"Actualizado"),render()}catch(e){console.error("Error al consultar APIs de tasas:",e);var s="Sin conexión / error";tasas.db||(tasas.db_f=s),tasas.eb||(tasas.eb_f=s),tasas.dp||(tasas.dp_f=s),tasas.ep||(tasas.ep_f=s),render()}finally{e&&(e.disabled=!1)}},handleEnterBlur=e=>{"Enter"===e.key&&(e.preventDefault(),e.target.blur())},render=()=>{document.getElementById("t-db").innerText=tasas.db?`Bs. ${f(tasas.db)}`:"---",document.getElementById("t-eb").innerText=tasas.eb?`Bs. ${f(tasas.eb)}`:"---",document.getElementById("t-dp").innerText=tasas.dp?`Bs. ${f(tasas.dp)}`:"---",document.getElementById("t-ep").innerText=tasas.ep?`Bs. ${f(tasas.ep)}`:"---",document.getElementById("f-db").innerText=tasas.db_f,document.getElementById("f-eb").innerText=tasas.eb_f,document.getElementById("f-dp").innerText=tasas.dp_f,document.getElementById("f-ep").innerText=tasas.ep_f,lista.innerHTML="";let s=0;inventario.forEach((a,e)=>{const t=parsePrecio(a.precio);s+=t;var r=PRIORIDADES.map(e=>`<option value="${e}" ${a.prioridad===e?"selected":""}>${e}</option>`).join("");const n=document.createElement("tr");n.innerHTML=`
-            <td data-label="Orden">
-              <span class="orden-celda">
-                <span class="fila-idx">${(e+1).toString().padStart(2,"0")}</span>
-                <span class="drag-handle" title="Arrastrar para reordenar">⠿</span>
-              </span>
-            </td>
-            <td data-label="Producto" contenteditable="true" onkeydown="handleEnterBlur(event)" onblur="edit(${e}, 'nombre', this.innerText)">${escaparHTML(a.nombre)}</td>
-            <td data-label="USD ($)" class="precio-celda">$<span contenteditable="true" onkeydown="handleEnterBlur(event)" onblur="edit(${e}, 'precio', this.innerText, this)">${t.toFixed(2)}</span></td>
-            <td data-label="Bs. (BCV)">${f(t*tasas.db)}</td>
-            <td data-label="Bs. (Paralelo)">${f(t*tasas.dp)}</td>
-            <td data-label="Prioridad">
-              <select class="etiqueta" onchange="edit(${e}, 'prioridad', this.value)">
-                ${r}
-              </select>
-            </td>
-            <td data-label="Acción" class="accion-celda">
-              <button type="button" class="btn btn-borrar-fila" onclick="borrar(${e})" title="Mover a papelera">✕</button>
-            </td>
-          `,lista.appendChild(n)}),actualizarTotales(s),renderPapelera()},actualizarTotales=e=>{var a=e*tasas.db,t=e*tasas.dp,r=safesection(a,tasas.eb),n=safesection(t,tasas.ep);document.getElementById("contenedor-totales").innerHTML=`
-          <section class="total-card-v2">
-            <section class="total-header">Total Dólar BCV</section>
-            <section class="total-row">
-              <span class="val-principal">$${f(e)}</span>
-              <span class="tasa-bcv">Bs. ${f(a)}</span>
-            </section>
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      content="width=device-width,initial-scale=1,interactive-widget=resizes-content"
+      name="viewport"
+    />
+    <title>Inventario</title>
+    <meta content="Inventario" name="title" />
+    <meta content="Un Listado / Inventario" name="description" />
+    <meta
+      content="https://engerberthreyes.github.io/Listado/Pergamino.png"
+      name="image"
+    />
+    <meta content="website" property="og:type" />
+    <meta content="Inventario" property="og:title" />
+    <meta content="Un Listado / Inventario" property="og:description" />
+    <meta
+      content="https://engerberthreyes.github.io/Listado/Pergamino.png"
+      property="og:image"
+    />
+    <meta content="summary_large_image" name="twitter:card" />
+    <meta content="Inventario" name="twitter:title" />
+    <meta content="Un Listado / Inventario" name="twitter:description" />
+    <meta
+      content="https://engerberthreyes.github.io/Listado/Pergamino.png"
+      name="twitter:image"
+    />
+    <link href="Pergamino.png" rel="shortcut icon" type="image/png" />
+    <link href="estilos.min.css" rel="stylesheet" />
+  </head>
+  <body data-tema="oscuro">
+    <section class="contenedor">
+      <header>
+        <h1 class="titulo-principal">Inventario Sin Inventario</h1>
+        <section class="controles-header">
+          <a
+            class="enlace-contenido"
+            href="https://engerberthreyes.github.io/Listado/"
+            >Ir a Inventario Con Items →</a
+          >
+          <button
+            class="btn"
+            type="button"
+            onclick="fetchTasas()"
+            id="btnRefrescar"
+            title="Actualizar tasas de cambio"
+          >
+            ↻ Tasas
+          </button>
+          <label class="switch" title="Cambiar tema">
+            <input id="selectorTema" type="checkbox" checked />
+            <span class="deslizador"></span>
+          </label>
+        </section>
+      </header>
+
+      <section class="panel-tasas" aria-live="polite">
+        <section class="tasa-card">
+          <span class="tasa-label">Dólar BCV</span>
+          <span class="tasa-monto tasa-bcv" id="t-db">---</span>
+          <section class="tasa-label moneda-fecha" id="f-db"></section>
+        </section>
+        <section class="tasa-card">
+          <span class="tasa-label">Euro BCV</span>
+          <span class="tasa-monto tasa-euro" id="t-eb">---</span>
+          <section class="tasa-label moneda-fecha" id="f-eb"></section>
+        </section>
+        <section class="tasa-card">
+          <span class="tasa-label">Dólar Paralelo</span>
+          <span class="tasa-monto tasa-paralelo" id="t-dp">---</span>
+          <section class="tasa-label moneda-fecha" id="f-dp"></section>
+        </section>
+        <section class="tasa-card">
+          <span class="tasa-label">Euro Paralelo</span>
+          <span class="tasa-monto tasa-euro-paralelo" id="t-ep">---</span>
+          <section class="tasa-label moneda-fecha" id="f-ep"></section>
+        </section>
+      </section>
+
+      <form
+        class="grupo-entrada"
+        onsubmit="
+          event.preventDefault();
+          agregar();
+        "
+      >
+        <input id="in-nombre" placeholder="Concepto / Producto" required />
+        <input
+          id="in-precio"
+          placeholder="Precio USD"
+          min="0"
+          step="0.01"
+          type="number"
+        />
+        <select id="in-prioridad">
+          <option value="Muy Alta" selected>Muy Alta</option>
+          <option value="Alta">Alta</option>
+          <option value="Media-Alta">Media-Alta</option>
+          <option value="Media">Media</option>
+          <option value="Media-Baja">Media-Baja</option>
+          <option value="Baja">Baja</option>
+        </select>
+        <button class="btn btn-add" type="submit">Añadir Item</button>
+      </form>
+
+      <section class="tarjeta-tabla">
+        <table>
+          <thead>
+            <tr>
+              <th class="col-orden">#</th>
+              <th>Producto</th>
+              <th>USD ($)</th>
+              <th>Bs. (BCV)</th>
+              <th>Bs. (Paralelo)</th>
+              <th>Prioridad</th>
+              <th class="col-accion-th">Acción</th>
+            </tr>
+          </thead>
+          <tbody id="lista-inventario"></tbody>
+        </table>
+      </section>
+
+      <section class="totales-container" id="contenedor-totales"></section>
+
+      <footer class="seccion-papelera" id="seccion-papelera">
+        <section class="papelera-cabecera">
+          <h3 class="papelera-titulo">Papelera de Reciclaje</h3>
+          <button
+            class="btn btn-vaciar-papelera"
+            type="button"
+            onclick="vaciarPapelera()"
+          >
+            Vaciar papelera
+          </button>
+        </section>
+        <section class="tarjeta-tabla">
+          <table>
+            <tbody id="lista-papelera"></tbody>
+          </table>
+        </section>
+      </footer>
+
+      <button
+        class="btn-subir"
+        id="btn-subir"
+        type="button"
+        onclick="subirArriba()"
+        title="Subir al inicio"
+        aria-label="Subir al inicio"
+      >
+        ↑
+      </button>
+    </section>
+
+    <script src="Sortable.min.js"></script>
+    <script>
+      const PRIORIDADES = [
+        "Muy Alta",
+        "Alta",
+        "Media-Alta",
+        "Media",
+        "Media-Baja",
+        "Baja",
+      ];
+      let tasas = {
+        db: 0,
+        db_f: "Cargando...",
+        eb: 0,
+        eb_f: "Cargando...",
+        dp: 0,
+        dp_f: "Cargando...",
+        ep: 0,
+        ep_f: "Cargando...",
+      };
+
+      const parsePrecio = (e) => {
+        if ("number" == typeof e)
+          return Number.isFinite(e) ? Math.max(0, e) : 0;
+        e = String(e ?? "")
+          .replace(/[^0-9,.-]/g, "")
+          .replace(",", ".");
+        e = parseFloat(e);
+        return Number.isFinite(e) ? Math.max(0, e) : 0;
+      };
+
+      const f = (e) => {
+        const a = Number.isFinite(e) ? e : 0;
+        return a.toLocaleString("es-VE", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        });
+      };
+
+      const safesection = (e, a) =>
+        0 < a && Number.isFinite(e / a) ? e / a : 0;
+
+      let inventario =
+        JSON.parse(localStorage.getItem("sistema_inv_prod")) || [];
+      let papelera = JSON.parse(localStorage.getItem("sistema_pap_prod")) || [];
+
+      const lista = document.getElementById("lista-inventario");
+
+      Sortable.create(lista, {
+        animation: 150,
+        handle: ".drag-handle",
+        onEnd: (e) => {
+          if (
+            void 0 !== e.oldIndex &&
+            void 0 !== e.newIndex &&
+            e.oldIndex !== e.newIndex
+          ) {
+            const [movido] = inventario.splice(e.oldIndex, 1);
+            inventario.splice(e.newIndex, 0, movido);
+            guardar(!1);
+            Array.from(lista.querySelectorAll("tr")).forEach((fila, idx) => {
+              const idxEl = fila.querySelector(".fila-idx");
+              if (idxEl)
+                idxEl.textContent = (idx + 1).toString().padStart(2, "0");
+            });
+          }
+        },
+      });
+
+      const fetchTasas = async () => {
+        const btn = document.getElementById("btnRefrescar");
+        if (btn) btn.disabled = !0;
+        try {
+          const [resDolares, resEuros] = await Promise.all([
+            fetch("https://ve.dolarapi.com/v1/dolares"),
+            fetch("https://ve.dolarapi.com/v1/euros"),
+          ]);
+          if (!resDolares.ok || !resEuros.ok)
+            throw new Error("Respuesta HTTP inválida");
+          const dolares = await resDolares.json();
+          const euros = await resEuros.json();
+
+          const db = dolares.find((x) => "oficial" === x.fuente);
+          const dp = dolares.find((x) => "paralelo" === x.fuente);
+          const eb = euros.find((x) => "oficial" === x.fuente);
+          const ep = euros.find((x) => "paralelo" === x.fuente);
+
+          if (db && 0 < parsePrecio(db.promedio)) {
+            tasas.db = parsePrecio(db.promedio);
+            tasas.db_f = db.fechaActualizacion
+              ? new Date(db.fechaActualizacion).toLocaleString("es-VE")
+              : "Actualizado";
+          }
+          if (dp && 0 < parsePrecio(dp.promedio)) {
+            tasas.dp = parsePrecio(dp.promedio);
+            tasas.dp_f = dp.fechaActualizacion
+              ? new Date(dp.fechaActualizacion).toLocaleString("es-VE")
+              : "Actualizado";
+          }
+          if (eb && 0 < parsePrecio(eb.promedio)) {
+            tasas.eb = parsePrecio(eb.promedio);
+            tasas.eb_f = eb.fechaActualizacion
+              ? new Date(eb.fechaActualizacion).toLocaleString("es-VE")
+              : "Actualizado";
+          }
+          if (ep && 0 < parsePrecio(ep.promedio)) {
+            tasas.ep = parsePrecio(ep.promedio);
+            tasas.ep_f = ep.fechaActualizacion
+              ? new Date(ep.fechaActualizacion).toLocaleString("es-VE")
+              : "Actualizado";
+          }
+          render();
+        } catch (err) {
+          console.error("Error al consultar APIs de tasas:", err);
+          const msg = "Sin conexión / error";
+          if (!tasas.db) tasas.db_f = msg;
+          if (!tasas.eb) tasas.eb_f = msg;
+          if (!tasas.dp) tasas.dp_f = msg;
+          if (!tasas.ep) tasas.ep_f = msg;
+          render();
+        } finally {
+          if (btn) btn.disabled = !1;
+        }
+      };
+
+      const handleEnterBlur = (e) => {
+        if ("Enter" === e.key) {
+          e.preventDefault();
+          e.target.blur();
+        }
+      };
+
+      const render = () => {
+        document.getElementById("t-db").innerText = tasas.db
+          ? `Bs. ${f(tasas.db)}`
+          : "---";
+        document.getElementById("t-eb").innerText = tasas.eb
+          ? `Bs. ${f(tasas.eb)}`
+          : "---";
+        document.getElementById("t-dp").innerText = tasas.dp
+          ? `Bs. ${f(tasas.dp)}`
+          : "---";
+        document.getElementById("t-ep").innerText = tasas.ep
+          ? `Bs. ${f(tasas.ep)}`
+          : "---";
+        document.getElementById("f-db").innerText = tasas.db_f;
+        document.getElementById("f-eb").innerText = tasas.eb_f;
+        document.getElementById("f-dp").innerText = tasas.dp_f;
+        document.getElementById("f-ep").innerText = tasas.ep_f;
+
+        lista.replaceChildren();
+        let sumaUSD = 0;
+
+        inventario.forEach((item, idx) => {
+          const precio = parsePrecio(item.precio);
+          sumaUSD += precio;
+
+          const tr = document.createElement("tr");
+
+          const tdOrden = document.createElement("td");
+          tdOrden.setAttribute("data-label", "Orden");
+          const ordenWrap = document.createElement("span");
+          ordenWrap.className = "orden-celda";
+          const idxSpan = document.createElement("span");
+          idxSpan.className = "fila-idx";
+          idxSpan.textContent = (idx + 1).toString().padStart(2, "0");
+          const dragSpan = document.createElement("span");
+          dragSpan.className = "drag-handle";
+          dragSpan.title = "Arrastrar para reordenar";
+          dragSpan.textContent = "⠿";
+          ordenWrap.append(idxSpan, dragSpan);
+          tdOrden.appendChild(ordenWrap);
+
+          const tdNombre = document.createElement("td");
+          tdNombre.setAttribute("data-label", "Producto");
+          tdNombre.contentEditable = "true";
+          tdNombre.textContent = item.nombre ?? "";
+          tdNombre.addEventListener("keydown", handleEnterBlur);
+          tdNombre.addEventListener("blur", () =>
+            edit(idx, "nombre", tdNombre.innerText),
+          );
+
+          const tdPrecio = document.createElement("td");
+          tdPrecio.setAttribute("data-label", "USD ($)");
+          tdPrecio.className = "precio-celda";
+          tdPrecio.append("$");
+          const precioEditable = document.createElement("span");
+          precioEditable.contentEditable = "true";
+          precioEditable.textContent = precio.toFixed(2);
+          precioEditable.addEventListener("keydown", handleEnterBlur);
+          precioEditable.addEventListener("blur", () =>
+            edit(idx, "precio", precioEditable.innerText, precioEditable),
+          );
+          tdPrecio.appendChild(precioEditable);
+
+          const tdBcv = document.createElement("td");
+          tdBcv.setAttribute("data-label", "Bs. (BCV)");
+          tdBcv.textContent = f(precio * tasas.db);
+
+          const tdPar = document.createElement("td");
+          tdPar.setAttribute("data-label", "Bs. (Paralelo)");
+          tdPar.textContent = f(precio * tasas.dp);
+
+          const tdPrio = document.createElement("td");
+          tdPrio.setAttribute("data-label", "Prioridad");
+          const selectPrio = document.createElement("select");
+          selectPrio.className = "etiqueta";
+          PRIORIDADES.forEach((p) => {
+            const opt = document.createElement("option");
+            opt.value = p;
+            opt.textContent = p;
+            if (item.prioridad === p) opt.selected = !0;
+            selectPrio.appendChild(opt);
+          });
+          selectPrio.addEventListener("change", () =>
+            edit(idx, "prioridad", selectPrio.value),
+          );
+          tdPrio.appendChild(selectPrio);
+
+          const tdAccion = document.createElement("td");
+          tdAccion.setAttribute("data-label", "Acción");
+          tdAccion.className = "accion-celda";
+          const btnBorrar = document.createElement("button");
+          btnBorrar.type = "button";
+          btnBorrar.className = "btn btn-borrar-fila";
+          btnBorrar.title = "Mover a papelera";
+          btnBorrar.textContent = "✕";
+          btnBorrar.addEventListener("click", () => borrar(idx));
+          tdAccion.appendChild(btnBorrar);
+
+          tr.append(
+            tdOrden,
+            tdNombre,
+            tdPrecio,
+            tdBcv,
+            tdPar,
+            tdPrio,
+            tdAccion,
+          );
+          lista.appendChild(tr);
+        });
+
+        actualizarTotales(sumaUSD);
+        renderPapelera();
+      };
+
+      const actualizarTotales = (totalUsd) => {
+        const totalBcv = totalUsd * tasas.db;
+        const totalPar = totalUsd * tasas.dp;
+        const totalEurBcv = safesection(totalBcv, tasas.eb);
+        const totalEurPar = safesection(totalPar, tasas.ep);
+
+        document.getElementById("contenedor-totales").innerHTML = `
+        <section class="total-card-v2">
+          <section class="total-header">Total Dólar BCV</section>
+          <section class="total-row">
+            <span class="val-principal">$${f(totalUsd)}</span>
+            <span class="tasa-bcv">Bs. ${f(totalBcv)}</span>
           </section>
-          <section class="total-card-v2">
-            <section class="total-header">Total Dólar Paralelo</section>
-            <section class="total-row">
-              <span class="val-principal">$${f(e)}</span>
-              <span class="tasa-paralelo">Bs. ${f(t)}</span>
-            </section>
+        </section>
+        <section class="total-card-v2">
+          <section class="total-header">Total Dólar Paralelo</section>
+          <section class="total-row">
+            <span class="val-principal">$${f(totalUsd)}</span>
+            <span class="tasa-paralelo">Bs. ${f(totalPar)}</span>
           </section>
-          <section class="total-card-v2">
-            <section class="total-header">Total Euro BCV</section>
-            <section class="total-row">
-              <span class="val-principal">${f(r)} €</span>
-              <span class="tasa-euro">Bs. ${f(a)}</span>
-            </section>
+        </section>
+        <section class="total-card-v2">
+          <section class="total-header">Total Euro BCV</section>
+          <section class="total-row">
+            <span class="val-principal">${f(totalEurBcv)} €</span>
+            <span class="tasa-euro">Bs. ${f(totalBcv)}</span>
           </section>
-          <section class="total-card-v2">
-            <section class="total-header">Total Euro Paralelo</section>
-            <section class="total-row">
-              <span class="val-principal">${f(n)} €</span>
-              <span class="tasa-euro-paralelo">Bs. ${f(t)}</span>
-            </section>
+        </section>
+        <section class="total-card-v2">
+          <section class="total-header">Total Euro Paralelo</section>
+          <section class="total-row">
+            <span class="val-principal">${f(totalEurPar)} €</span>
+            <span class="tasa-euro-paralelo">Bs. ${f(totalPar)}</span>
           </section>
-        `},renderPapelera=()=>{const r=document.getElementById("lista-papelera");r.innerHTML="",document.getElementById("seccion-papelera").style.display=papelera.length?"block":"none",papelera.forEach((e,a)=>{const t=document.createElement("tr");t.innerHTML=`
-            <td><s>${escaparHTML(e.item?.nombre)}</s> <small>($${f(parsePrecio(e.item?.precio))})</small></td>
-            <td class="papelera-acciones">
-              <button type="button" class="btn" onclick="restaurar(${a}, 'orig')">Original</button>
-              <button type="button" class="btn" onclick="restaurar(${a}, 'fin')">Final</button>
-              <button type="button" class="btn" onclick="eliminarDefinitivo(${a})" title="Eliminar permanentemente">Borrar</button>
-            </td>
-          `,r.appendChild(t)})},guardar=(e=!0)=>{localStorage.setItem("sistema_inv_prod",JSON.stringify(inventario)),localStorage.setItem("sistema_pap_prod",JSON.stringify(papelera)),e&&render()},agregar=()=>{const e=document.getElementById("in-nombre"),a=document.getElementById("in-precio");var t=document.getElementById("in-prioridad"),r=e.value.trim();r&&(inventario.push({nombre:r,precio:parsePrecio(a.value),prioridad:t.value}),e.value="",a.value="",e.focus(),guardar())},edit=(e,a,t,r=null)=>{var n=parseInt(e,10);if(inventario[n])if("nombre"===a){e=String(t).trim();e?(inventario[n].nombre=e,guardar(!1)):render()}else if("precio"===a){const s=parsePrecio(t);inventario[n].precio=s,r&&(r.innerText=s.toFixed(2)),guardar(!0)}else"prioridad"===a&&(inventario[n].prioridad=t,guardar(!1))},borrar=e=>{e=parseInt(e,10);inventario[e]&&(papelera.push({item:inventario[e],pos:e}),inventario.splice(e,1),guardar())},restaurar=(e,a)=>{var t=papelera[e];t&&("orig"===a?inventario.splice(Math.min(t.pos??inventario.length,inventario.length),0,t.item):inventario.push(t.item),papelera.splice(e,1),guardar())},eliminarDefinitivo=e=>{void 0!==papelera[e]&&(papelera.splice(e,1),guardar(!1),renderPapelera())},vaciarPapelera=()=>{papelera.length&&confirm("¿Vaciar toda la papelera de reciclaje?")&&(papelera=[],guardar(!1),renderPapelera())},selectorTema=document.getElementById("selectorTema"),temaGuardado=localStorage.getItem("sistema_tema_inv");"claro"!==temaGuardado&&"oscuro"!==temaGuardado||(document.body.setAttribute("data-tema",temaGuardado),selectorTema.checked="oscuro"===temaGuardado),selectorTema.onchange=e=>{e=e.target.checked?"oscuro":"claro";document.body.setAttribute("data-tema",e),localStorage.setItem("sistema_tema_inv",e)},render(),fetchTasas()</script>
+        </section>
+      `;
+      };
+
+      const renderPapelera = () => {
+        const tbodyPap = document.getElementById("lista-papelera");
+        tbodyPap.replaceChildren();
+        document.getElementById("seccion-papelera").style.display =
+          papelera.length ? "block" : "none";
+
+        papelera.forEach((entry, idx) => {
+          const tr = document.createElement("tr");
+
+          const tdInfo = document.createElement("td");
+          const sEl = document.createElement("s");
+          sEl.textContent = entry.item?.nombre ?? "";
+          const smallEl = document.createElement("small");
+          smallEl.textContent = ` ($${f(parsePrecio(entry.item?.precio))})`;
+          tdInfo.append(sEl, smallEl);
+
+          const tdAcc = document.createElement("td");
+          tdAcc.className = "papelera-acciones";
+
+          const btnOrig = document.createElement("button");
+          btnOrig.type = "button";
+          btnOrig.className = "btn";
+          btnOrig.textContent = "Original";
+          btnOrig.addEventListener("click", () => restaurar(idx, "orig"));
+
+          const btnFin = document.createElement("button");
+          btnFin.type = "button";
+          btnFin.className = "btn";
+          btnFin.textContent = "Final";
+          btnFin.addEventListener("click", () => restaurar(idx, "fin"));
+
+          const btnDel = document.createElement("button");
+          btnDel.type = "button";
+          btnDel.className = "btn";
+          btnDel.title = "Eliminar permanentemente";
+          btnDel.textContent = "Borrar";
+          btnDel.addEventListener("click", () => eliminarDefinitivo(idx));
+
+          tdAcc.append(btnOrig, btnFin, btnDel);
+          tr.append(tdInfo, tdAcc);
+          tbodyPap.appendChild(tr);
+        });
+      };
+
+      const guardar = (shouldRender = !0) => {
+        localStorage.setItem("sistema_inv_prod", JSON.stringify(inventario));
+        localStorage.setItem("sistema_pap_prod", JSON.stringify(papelera));
+        if (shouldRender) render();
+      };
+
+      const agregar = () => {
+        const inputNombre = document.getElementById("in-nombre");
+        const inputPrecio = document.getElementById("in-precio");
+        const selectPrio = document.getElementById("in-prioridad");
+        const nombre = inputNombre.value.trim();
+        if (nombre) {
+          inventario.push({
+            nombre,
+            precio: parsePrecio(inputPrecio.value),
+            prioridad: selectPrio.value,
+          });
+          inputNombre.value = "";
+          inputPrecio.value = "";
+          inputNombre.focus();
+          guardar();
+        }
+      };
+
+      const edit = (idx, campo, valor, elRef = null) => {
+        const i = parseInt(idx, 10);
+        if (!inventario[i]) return;
+        if ("nombre" === campo) {
+          const limpio = String(valor).trim();
+          if (limpio) {
+            inventario[i].nombre = limpio;
+            guardar(!1);
+          } else {
+            render();
+          }
+        } else if ("precio" === campo) {
+          const num = parsePrecio(valor);
+          inventario[i].precio = num;
+          if (elRef) elRef.innerText = num.toFixed(2);
+          guardar(!0);
+        } else if ("prioridad" === campo) {
+          inventario[i].prioridad = valor;
+          guardar(!1);
+        }
+      };
+
+      const borrar = (idx) => {
+        const i = parseInt(idx, 10);
+        if (inventario[i]) {
+          papelera.push({ item: inventario[i], pos: i });
+          inventario.splice(i, 1);
+          guardar();
+        }
+      };
+
+      const restaurar = (idx, modo) => {
+        const entry = papelera[idx];
+        if (!entry) return;
+        if ("orig" === modo) {
+          const pos = Math.min(
+            entry.pos ?? inventario.length,
+            inventario.length,
+          );
+          inventario.splice(pos, 0, entry.item);
+        } else {
+          inventario.push(entry.item);
+        }
+        papelera.splice(idx, 1);
+        guardar();
+      };
+
+      const eliminarDefinitivo = (idx) => {
+        if (void 0 !== papelera[idx]) {
+          papelera.splice(idx, 1);
+          guardar(!1);
+          renderPapelera();
+        }
+      };
+
+      const vaciarPapelera = () => {
+        if (
+          papelera.length &&
+          confirm("¿Vaciar toda la papelera de reciclaje?")
+        ) {
+          papelera = [];
+          guardar(!1);
+          renderPapelera();
+        }
+      };
+
+      const btnSubir = document.getElementById("btn-subir");
+      const subirArriba = () => window.scrollTo({ top: 0, behavior: "smooth" });
+      window.addEventListener(
+        "scroll",
+        () => {
+          if (btnSubir)
+            btnSubir.classList.toggle("visible", window.scrollY > 260);
+        },
+        { passive: !0 },
+      );
+
+      const selectorTema = document.getElementById("selectorTema");
+      const temaGuardado = localStorage.getItem("sistema_tema_inv");
+      if ("claro" === temaGuardado || "oscuro" === temaGuardado) {
+        document.body.setAttribute("data-tema", temaGuardado);
+        selectorTema.checked = "oscuro" === temaGuardado;
+      }
+      selectorTema.onchange = (e) => {
+        const tema = e.target.checked ? "oscuro" : "claro";
+        document.body.setAttribute("data-tema", tema);
+        localStorage.setItem("sistema_tema_inv", tema);
+      };
+
+      render();
+      fetchTasas();
+    </script>
+  </body>
+</html>
