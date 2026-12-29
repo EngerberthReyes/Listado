@@ -34,7 +34,7 @@
     <section class="contenedor">
       <header>
         <h1 class="titulo-principal">Inventario</h1>
-        <div class="controles-header">
+        <section class="controles-header">
           <a
             class="enlace-contenido"
             href="https://engerberthreyes.github.io/Listado/index%20desminificado.html"
@@ -53,7 +53,7 @@
             <input type="checkbox" id="selectorTema" checked />
             <span class="deslizador"></span>
           </label>
-        </div>
+        </section>
       </header>
 
       <section class="panel-tasas" aria-live="polite">
@@ -130,7 +130,7 @@
       <section class="totales-container" id="contenedor-totales"></section>
 
       <footer id="seccion-papelera" class="seccion-papelera">
-        <div class="papelera-cabecera">
+        <section class="papelera-cabecera">
           <h3 class="papelera-titulo">Papelera de Reciclaje</h3>
           <button
             type="button"
@@ -139,7 +139,7 @@
           >
             Vaciar papelera
           </button>
-        </div>
+        </section>
         <section class="tarjeta-tabla">
           <table>
             <tbody id="lista-papelera"></tbody>
@@ -196,7 +196,8 @@
         });
       };
 
-      const safeDiv = (a, b) => (b > 0 && Number.isFinite(a / b) ? a / b : 0);
+      const safesection = (a, b) =>
+        b > 0 && Number.isFinite(a / b) ? a / b : 0;
 
       let inventario =
         JSON.parse(localStorage.getItem("sistema_inv_prod")) || [];
@@ -352,8 +353,8 @@
       const actualizarTotales = (sumaUSD) => {
         const bsOfi = sumaUSD * tasas.db;
         const bsPar = sumaUSD * tasas.dp;
-        const eurOfi = safeDiv(bsOfi, tasas.eb);
-        const eurPar = safeDiv(bsPar, tasas.ep);
+        const eurOfi = safesection(bsOfi, tasas.eb);
+        const eurPar = safesection(bsPar, tasas.ep);
 
         document.getElementById("contenedor-totales").innerHTML = `
           <section class="total-card-v2">
